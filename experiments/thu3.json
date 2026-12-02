@@ -1,0 +1,14 @@
+{
+  "note": "Từ thu2, thêm lật ngang để model gặp xe và người ở cả hai hướng, kỳ vọng tăng recall trên ảnh thật.",
+  "real": 1,
+  "synth": {
+    "count": 100
+  },
+  "augment": {
+    "fliplr": 0.5
+  },
+  "offline": {},
+  "iterations": 400,
+  "imgsz": 480,
+  "freeze": 10
+}
