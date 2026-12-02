@@ -19,6 +19,8 @@ Lỗi gặp nhiều nhất của YOLO26x là gán `car` cho nắp capo và vệt
 
 Trường hợp khó quyết định là chiếc xe tải thùng cỡ lớn trong r011. Hình dáng và kích thước của nó gần với xe buýt (phải bỏ), nhưng quy tắc xếp xe tải vào `car`. Tôi giữ nó là `car` vì nhìn rõ cabin và thùng hàng, không có cửa sổ hành khách. Tập train sau khi rà chỉ còn 13 box person so với 151 box car. Sự mất cân bằng này ảnh hưởng đến các lượt thử ở mục 3.
 
+Sau khi rà soát, tập train có 151 box car nhưng chỉ có 13 box person. Sự chênh lệch lớn này cho thấy dữ liệu đang mất cân bằng nghiêm trọng giữa hai lớp. Đây là một yếu tố quan trọng ảnh hưởng đến khả năng nhận diện người và được sử dụng làm cơ sở để xây dựng các thử nghiệm augmentation ở những phần tiếp theo.
+
 ## 2. Baseline và domain gap
 
 > Lấy số liệu từ hàng `synth_only` trong `compare`. Điền AP50 synth trừ AP50 thật vào dòng dưới, làm tròn đến một chữ số thập phân. Dẫn tên ảnh có vật bị bỏ sót và nêu một khác biệt giữa ảnh thật với ảnh mô phỏng.
@@ -34,7 +36,9 @@ Model chỉ học ảnh mô phỏng đạt 100.0 AP50 trên ảnh mô phỏng nh
 
 Trong `synth_only_misses.jpg`, ảnh r028 bị bỏ sót 14 trên 16 vật. Đó là hàng ô tô đỗ ở xa, rộng khoảng 11–36 pixel, ba người đứng trong vùng tối bên trái, và một ô tô bị chiếc bán tải trắng phía trước che một phần (real_only cũng bỏ sót xe này). Ảnh r020 cũng bị bỏ sót 9 ô tô nhỏ xếp hàng dọc lề đường.
 
-Khác biệt rõ nhất giữa hai nguồn ảnh là bề mặt và ánh sáng. Ảnh CARLA (ví dụ m001) có vật thể bề mặt phẳng, màu đều, ít chi tiết, cảnh sạch. Ảnh thật có ngược sáng, bóng cây, kính chắn gió phản chiếu, mờ do chuyển động và nắp capo xe ở mép dưới. Vật thể trong ảnh thật cũng thường nhỏ và bị che nhiều hơn. Trong r011, synth_only còn dự đoán một box trên vùng capo, cho thấy model chưa từng gặp chi tiết này.
+Khác biệt rõ rệt nhất giữa ảnh mô phỏng CARLA và ảnh thực tế nằm ở đặc điểm bề mặt, ánh sáng và điều kiện môi trường. Ảnh CARLA, chẳng hạn m001, thường có bề mặt vật thể phẳng, màu sắc đồng đều, ít chi tiết và môi trường tương đối sạch. Trong khi đó, ảnh thực tế thường xuất hiện hiện tượng ngược sáng, bóng cây, phản chiếu trên kính chắn gió, nhòe do chuyển động và nắp capo của xe gắn camera ở mép dưới ảnh. Các đối tượng trong ảnh thật cũng thường có kích thước nhỏ hơn và bị che khuất nhiều hơn.
+
+Một ví dụ đáng chú ý là ảnh r011: mô hình synth_only vẫn dự đoán một bounding box trên vùng nắp capo. Điều này cho thấy mô hình chưa học được đặc điểm của các chi tiết xuất hiện trong góc nhìn thực tế từ camera gắn trên xe. Những khác biệt trên là nguyên nhân chính khiến mô hình huấn luyện bằng dữ liệu mô phỏng chưa thể đạt hiệu quả tương đương khi chuyển sang dữ liệu thực tế.
 
 ## 3. Quá trình thử nghiệm
 
@@ -67,4 +71,10 @@ Soát ảnh sau biến đổi. Trong `thu4_augmented.jpg`, ở ảnh đầu tiê
 
 Cấu hình đã chọn: **thu4**. Cấu hình này đạt AP50 62.8 trên 24 ảnh thật, cao hơn real_only 8.9 điểm. Phần lớn mức tăng đến từ person (46.6 lên 58.7, +12.1), còn car tăng 5.7 điểm. Theo thứ tự trong chuỗi thu2 → thu3 → thu4, mỗi bước đều tăng: lật ngang +2.7, dán người +3.6. Tuy vậy, thu1 với 200 synth và không augmentation vẫn có car cao nhất (67.4), nên bước tiếp theo hợp lý là ghép dán người và lật ngang với 200 synth.
 
-Giới hạn: cùng 24 ảnh thật vừa dùng để so vừa dùng để chọn cấu hình, nên con số 62.8 có xu hướng lạc quan hơn kết quả trên ảnh mới. Tập này chỉ có 38 box person, nên vài box đúng hoặc sai đã làm AP50 person đổi vài điểm. Độ dao động khi train cũng đáng kể. Trước khi sửa nhãn r019, tôi đã chạy đúng các cấu hình thu3 và thu4 này và được 62.0 và 65.8. Sau khi chạy lại, chúng còn 59.2 và 62.8, trong khi real_only, synth_only và thu1 cho số y hệt. Như vậy cùng một cấu hình có thể lệch khoảng 3 điểm giữa hai lần train trên GPU, cỡ bằng chênh lệch giữa thu1, thu3 và thu4. Cần một tập ảnh thật riêng hoặc chạy nhiều seed để khẳng định thu4 thực sự tốt hơn thu1. Ngoài ra, ảnh synth chỉ được lấy ngẫu nhiên, chưa thử lọc theo ngày/đêm, mưa hay sương.
+Giới hạn của kết quả và hướng cải thiện
+
+Một giới hạn quan trọng là cùng một tập 24 ảnh thật đang được sử dụng vừa để đánh giá vừa để lựa chọn cấu hình tốt nhất. Vì vậy, kết quả AP50 62.8 có thể lạc quan hơn so với khả năng tổng quát hóa trên những ảnh thực tế chưa từng xuất hiện trong quá trình thử nghiệm.
+
+Ngoài ra, tập test chỉ có 38 box person, nên một số ít dự đoán đúng hoặc sai cũng có thể khiến AP50 của lớp này thay đổi đáng kể. Độ dao động giữa các lần huấn luyện cũng là yếu tố cần lưu ý. Trước khi sửa nhãn r019, tôi đã chạy hai cấu hình thu3 và thu4 và lần lượt đạt 62.0 và 65.8. Sau khi sửa nhãn và huấn luyện lại, kết quả tương ứng là 59.2 và 62.8. Trong khi đó, các cấu hình real_only, synth_only và thu1 giữ nguyên kết quả. Như vậy, cùng một cấu hình có thể chênh lệch khoảng 3 điểm AP50 giữa các lần chạy trên GPU. Mức dao động này tương đương với chênh lệch kết quả giữa thu1, thu3 và thu4, nên chưa đủ cơ sở để khẳng định thu4 luôn vượt trội trong mọi điều kiện.
+
+Để có kết luận đáng tin cậy hơn, cần xây dựng một tập ảnh thật độc lập để đánh giá cuối cùng, đồng thời thực hiện nhiều lần huấn luyện với các seed khác nhau nhằm kiểm tra tính ổn định của kết quả. Bên cạnh đó, dữ liệu synth hiện mới được lựa chọn ngẫu nhiên, chưa thử nghiệm lọc theo điều kiện ngày/đêm, mưa hoặc sương mù. Đây là những hướng cải thiện có thể giúp thu hẹp Domain Gap và nâng cao khả năng phát hiện đối tượng trong môi trường thực tế.
